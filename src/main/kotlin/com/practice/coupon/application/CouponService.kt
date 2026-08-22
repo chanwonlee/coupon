@@ -16,18 +16,22 @@ import java.time.LocalDateTime
 @Service
 class CouponService(
     private val couponRepository: CouponRepository,
-    private val issuanceRepository: IssuanceRepository
+    private val issuanceRepository: IssuanceRepository,
+    private val couponIssuer: CouponIssuer,
 ) {
 
     @Transactional
     fun createCoupon(request: CreateCouponRequest): Coupon {
-        val coupon = Coupon(
-            name = request.name,
-            totalQuantity = request.totalQuantity,
-            validityDays = request.validityDays,
-            startsAt = request.startsAt
+        val coupon = couponRepository.save(
+            Coupon(
+                name = request.name,
+                totalQuantity = request.totalQuantity,
+                validityDays = request.validityDays,
+                startsAt = request.startsAt
+            )
         )
-        return couponRepository.save(coupon)
+        couponIssuer.initStock(coupon.id!!, coupon.totalQuantity)
+        return (coupon)
     }
 
     @Transactional
@@ -47,7 +51,8 @@ class CouponService(
             throw AlreadyIssuedException()
         }
 
-        coupon.issuedQuantity++
+        couponIssuer.tryIssue(couponId)
+        couponRepository.incrementIssuedQuantity(couponId)
 
         return issuanceRepository.save(
             Issuance(
