@@ -4,6 +4,7 @@ import com.practice.coupon.api.dto.request.CreateCouponRequest
 import com.practice.coupon.domain.Coupon
 import com.practice.coupon.domain.CouponRepository
 import com.practice.coupon.domain.Issuance
+import com.practice.coupon.infrastructure.cache.CacheProperties
 import com.practice.coupon.infrastructure.messaging.IssuanceRequestProducer
 import com.practice.coupon.infrastructure.messaging.IssuanceRequested
 import com.practice.coupon.support.CouponNotFoundException
@@ -17,6 +18,8 @@ class CouponService(
     private val couponRepository: CouponRepository,
     private val couponIssuer: CouponIssuer,
     private val issuanceRequestProducer: IssuanceRequestProducer,
+    private val cacheProperties: CacheProperties,
+    private val cacheMetrics: CacheMetrics,
 ) {
 
     @Transactional
@@ -35,6 +38,8 @@ class CouponService(
 
     @Transactional
     fun issue(couponId: Long, userId: Long): Issuance {
+        cacheMetrics.incrementCouponDbRead()
+        Thread.sleep(cacheProperties.simulatedLoadLatencyMs)
         val coupon = couponRepository.findById(couponId)
             .orElseThrow { CouponNotFoundException() }
 
