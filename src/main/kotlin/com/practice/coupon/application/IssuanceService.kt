@@ -3,7 +3,7 @@ package com.practice.coupon.application
 import com.practice.coupon.domain.Issuance
 import com.practice.coupon.domain.IssuanceRepository
 import com.practice.coupon.domain.IssuanceStatus
-import com.practice.coupon.support.AlreadyIssuedException
+import com.practice.coupon.support.AlreadyUsedException
 import com.practice.coupon.support.ExpiredException
 import com.practice.coupon.support.IssuanceNotFoundException
 import jakarta.transaction.Transactional
@@ -21,7 +21,7 @@ class IssuanceService(
             .orElseThrow { IssuanceNotFoundException() }
 
         when (issuance.status) {
-            IssuanceStatus.USED -> throw AlreadyIssuedException()
+            IssuanceStatus.USED -> throw AlreadyUsedException()
             IssuanceStatus.EXPIRED -> throw ExpiredException()
             IssuanceStatus.ISSUED -> Unit
         }
