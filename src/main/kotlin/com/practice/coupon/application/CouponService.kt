@@ -6,8 +6,8 @@ import com.practice.coupon.domain.CouponRepository
 import com.practice.coupon.domain.Issuance
 import com.practice.coupon.infrastructure.messaging.IssuanceRequestProducer
 import com.practice.coupon.infrastructure.messaging.IssuanceRequested
-import com.practice.coupon.support.CouponNotFoundException
 import com.practice.coupon.support.NotStartedException
+import com.practice.coupon.support.SoldOutException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -17,6 +17,8 @@ class CouponService(
     private val couponRepository: CouponRepository,
     private val couponIssuer: CouponIssuer,
     private val issuanceRequestProducer: IssuanceRequestProducer,
+    private val couponIssuePolicyReader: CouponIssuePolicyReader,
+    private val soldOutState: SoldOutState,
 ) {
 
     @Transactional
@@ -35,16 +37,18 @@ class CouponService(
 
     @Transactional
     fun issue(couponId: Long, userId: Long): Issuance {
-        val coupon = couponRepository.findById(couponId)
-            .orElseThrow { CouponNotFoundException() }
+        if (soldOutState.isSoldOut(couponId)){
+            throw SoldOutException()
+        }
+
+        val policy = couponIssuePolicyReader.get(couponId)
 
         val now = LocalDateTime.now()
-
-        if (!coupon.isBookingOpen(now)) {
+        if (!policy.isBookingOpen(now)) {
             throw NotStartedException()
         }
 
-        val expiresAt = now.plusDays(coupon.validityDays.toLong())
+        val expiresAt = now.plusDays(policy.validityDays.toLong())
         couponIssuer.tryIssue(couponId, userId)
         issuanceRequestProducer.publish(
             IssuanceRequested(
