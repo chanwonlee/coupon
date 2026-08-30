@@ -8,13 +8,14 @@ private val log = KotlinLogging.logger {}
 
 @Component
 class IssuanceWriter(
-    private val issuanceTransactionalWriter: IssuanceTransactionalWriter,
+    private val transactional: IssuanceTransactionalWriter,
 ) {
 
     fun write(event: IssuanceRequested) {
         try {
-            issuanceTransactionalWriter.insertAndIncrement(event)
+            transactional.insertAndIncrement(event)
         } catch (e: DataIntegrityViolationException) {
+            if (!transactional.isAlreadyApplied(event)) throw e
             log.debug { "UNIQUE 위반은 멱등 처리: couponId=${event.couponId}, userId=${event.userId}" }
         }
     }
