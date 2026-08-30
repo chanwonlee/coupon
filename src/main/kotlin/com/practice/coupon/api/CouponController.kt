@@ -4,6 +4,8 @@ import com.practice.coupon.api.dto.request.CreateCouponRequest
 import com.practice.coupon.api.dto.response.CouponResponse
 import com.practice.coupon.api.dto.response.IssuanceResponse
 import com.practice.coupon.application.CouponService
+import com.practice.coupon.application.WaitingRoom
+import com.practice.coupon.support.NoWaitingRoomPassException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
@@ -11,7 +13,8 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping("/api/coupons")
 class CouponController(
-    private val couponService: CouponService
+    private val couponService: CouponService,
+    private val waitingRoom: WaitingRoom,
 ) {
 
     @PostMapping
@@ -25,6 +28,7 @@ class CouponController(
         @PathVariable couponId: Long,
         @RequestHeader("X-User-Id") userId: Long
     ): IssuanceResponse {
+        if (!waitingRoom.isAdmitted(couponId, userId)) throw NoWaitingRoomPassException()
         val issuance = couponService.issue(couponId, userId)
         return IssuanceResponse.from(issuance)
     }
